@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>正規表現 構文パターン フラッシュカード（実例付き）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <h1 class="text-2xl font-bold text-gray-800 mb-1">正規表現 構文パターン フラッシュカード</h1>
+  <p class="text-gray-500 text-sm mb-5">50パターン・実例付き・SRSスコアトラッキング</p>
+
+  <!-- Controls -->
+  <div class="flex flex-wrap gap-3 items-center mb-5">
+    <div class="flex gap-1 bg-gray-200 rounded-lg p-1">
+      <button onclick="filterLevel('all')" id="filterAll" class="filter-btn bg-white text-gray-700 font-semibold rounded-md px-3 py-1 text-sm shadow">全て</button>
+      <button onclick="filterLevel('basic')" id="filterBasic" class="filter-btn text-gray-500 hover:text-gray-700 rounded-md px-3 py-1 text-sm">基礎</button>
+      <button onclick="filterLevel('intermediate')" id="filterIntermediate" class="filter-btn text-gray-500 hover:text-gray-700 rounded-md px-3 py-1 text-sm">中級</button>
+      <button onclick="filterLevel('advanced')" id="filterAdvanced" class="filter-btn text-gray-500 hover:text-gray-700 rounded-md px-3 py-1 text-sm">上級</button>
+    </div>
+    <span class="text-sm text-gray-500">カード <span id="cardIndex">1</span>/<span id="cardTotal">50</span></span>
+    <div class="ml-auto flex gap-2">
+      <button onclick="prevCard()" class="border border-gray-300 bg-white rounded-lg px-3 py-1 text-sm hover:bg-gray-50" aria-label="前のカード">◀ 前</button>
+      <button onclick="nextCard()" class="border border-gray-300 bg-white rounded-lg px-3 py-1 text-sm hover:bg-gray-50" aria-label="次のカード">次 ▶</button>
+      <button onclick="shuffleCards()" class="border border-gray-300 bg-white rounded-lg px-3 py-1 text-sm hover:bg-gray-50" aria-label="シャッフル">シャッフル</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+    <!-- Flashcard -->
+    <div>
+      <div id="flashcard" class="bg-white rounded-xl shadow cursor-pointer select-none" onclick="flipCard()" style="min-height:260px;" role="button" aria-label="カードをクリックして裏面を表示" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')flipCard()">
+        <div id="cardFront" class="p-6 flex flex-col justify-between h-full" style="min-height:260px;">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span id="cardLevel" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500"></span>
+              <span id="cardCategory" class="text-xs text-gray-400"></span>
+            </div>
+            <p class="text-lg font-bold text-gray-800 mt-3" id="cardFrontPattern"></p>
+            <p class="text-gray-500 text-sm mt-2" id="cardFrontName"></p>
+          </div>
+          <p class="text-xs text-indigo-400 text-center mt-4">クリックして裏面を表示</p>
+        </div>
+        <div id="cardBack" class="p-6 hidden" style="min-height:260px;">
+          <div class="mb-3">
+            <p class="text-xs text-gray-400 font-medium mb-1">正規表現パターン</p>
+            <code class="font-mono text-lg font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded" id="cardBackPattern"></code>
+          </div>
+          <div class="mb-3">
+            <p class="text-xs text-gray-400 font-medium mb-1">説明</p>
+            <p class="text-sm text-gray-700" id="cardBackDesc"></p>
+          </div>
+          <div>
+            <p class="text-xs text-gray-400 font-medium mb-1">例文</p>
+            <p class="text-sm font-mono bg-gray-50 rounded px-2 py-1 text-gray-700" id="cardBackExample"></p>
+            <p id="cardBackMatch" class="text-xs mt-1"></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="cardFlipped" class="hidden mt-3 flex gap-2 justify-center">
+        <button onclick="markCard('hard')" class="flex-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-semibold rounded-lg py-2 text-sm transition">難しい</button>
+        <button onclick="markCard('ok')" class="flex-1 bg-yellow-50 hover:bg-yellow-100 border border-yellow-200 text-yellow-700 font-semibold rounded-lg py-2 text-sm transition">まあまあ</button>
+        <button onclick="markCard('easy')" class="flex-1 bg-green-50 hover:bg-green-100 border border-green-200 text-green-700 font-semibold rounded-lg py-2 text-sm transition">簡単</button>
+      </div>
+    </div>
+
+    <!-- Regex Tester -->
+    <div class="bg-white rounded-xl shadow p-5">
+      <h2 class="font-semibold text-gray-700 mb-3">インタラクティブ テスター</h2>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1" for="regexInput">正規表現パターン</label>
+          <div class="flex gap-2">
+            <code class="text-gray-500 font-mono self-center">/</code>
+            <input id="regexInput" type="text" placeholder="[a-z]+" class="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" oninput="runTest()">
+            <code class="text-gray-500 font-mono self-center">/</code>
+            <input id="regexFlags" type="text" placeholder="gi" maxlength="6" class="w-14 border border-gray-300 rounded-lg px-2 py-1.5 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" oninput="runTest()">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1" for="testInput">テスト文字列</label>
+          <textarea id="testInput" rows="3" placeholder="テストしたい文字列を入力..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400" oninput="runTest()">Hello World 123 test@email.com</textarea>
+        </div>
+        <div id="testResult" class="bg-gray-50 rounded-lg px-3 py-2 text-sm min-h-10"></div>
+        <button onclick="loadCurrentPattern()" class="text-xs text-indigo-500 hover:text-indigo-700 underline">現在のカードのパターンを読み込む</button>
+      </div>
+
+      <!-- Progress -->
+      <div class="mt-4 pt-4 border-t border-gray-100">
+        <h3 class="text-xs font-semibold text-gray-500 mb-2">学習進捗</h3>
+        <div id="progressDisplay" class="space-y-1"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+const CARDS = [
+  // Basic - メタ文字
+  { id:1, level:'basic', category:'メタ文字', name:'任意の1文字', pattern:'.', desc:'改行以外の任意の1文字にマッチ', example:'c.t → "cat","cot","cut"', testStr:'cat cot cut c-t c3t' },
+  { id:2, level:'basic', category:'メタ文字', name:'行頭', pattern:'^', desc:'文字列または行の先頭にマッチ', example:'^Hello → "Hello World"の先頭', testStr:'Hello World\nHello Again' },
+  { id:3, level:'basic', category:'メタ文字', name:'行末', pattern:'$', desc:'文字列または行の末尾にマッチ', example:'end$ → "The end"の末尾', testStr:'The end\nno end here\nend' },
+  { id:4, level:'basic', category:'メタ文字', name:'エスケープ', pattern:'\\', desc:'メタ文字をリテラルとして扱う', example:'\\. → "."そのものにマッチ', testStr:'price: $3.99 and $5.00' },
+  // Basic - 量指定子
+  { id:5, level:'basic', category:'量指定子', name:'0回以上', pattern:'*', desc:'直前の要素の0回以上の繰り返し', example:'ab* → "a","ab","abb","abbb"', testStr:'a ab abb abbb' },
+  { id:6, level:'basic', category:'量指定子', name:'1回以上', pattern:'+', desc:'直前の要素の1回以上の繰り返し', example:'ab+ → "ab","abb"（"a"は不可）', testStr:'a ab abb abbb' },
+  { id:7, level:'basic', category:'量指定子', name:'0または1回', pattern:'?', desc:'直前の要素の0回または1回', example:'colou?r → "color","colour"', testStr:'color colour' },
+  { id:8, level:'basic', category:'量指定子', name:'n回', pattern:'{n}', desc:'直前の要素をちょうどn回繰り返す', example:'\\d{3} → 3桁の数字', testStr:'123 1234 12 1234567' },
+  { id:9, level:'basic', category:'量指定子', name:'n回以上', pattern:'{n,}', desc:'直前の要素をn回以上繰り返す', example:'\\d{2,} → 2桁以上の数字', testStr:'1 12 123 1234' },
+  { id:10, level:'basic', category:'量指定子', name:'n〜m回', pattern:'{n,m}', desc:'直前の要素をn〜m回繰り返す', example:'\\d{2,4} → 2〜4桁の数字', testStr:'1 12 123 1234 12345' },
+  // Basic - 文字クラス
+  { id:11, level:'basic', category:'文字クラス', name:'文字の集合', pattern:'[abc]', desc:'角括弧内のいずれか1文字にマッチ', example:'[aeiou] → 母音1文字', testStr:'hello world' },
+  { id:12, level:'basic', category:'文字クラス', name:'文字範囲', pattern:'[a-z]', desc:'aからzまでのいずれか1文字', example:'[a-z] → 小文字アルファベット', testStr:'Hello World 123' },
+  { id:13, level:'basic', category:'文字クラス', name:'否定文字クラス', pattern:'[^abc]', desc:'角括弧内の文字以外の1文字', example:'[^0-9] → 数字以外', testStr:'abc123def456' },
+  { id:14, level:'basic', category:'文字クラス', name:'数字', pattern:'\\d', desc:'0〜9の数字1文字（[0-9]と同等）', example:'\\d+ → 連続する数字', testStr:'price: 123 and 456.78' },
+  { id:15, level:'basic', category:'文字クラス', name:'非数字', pattern:'\\D', desc:'数字以外の1文字', example:'\\D+ → 数字以外の連続', testStr:'abc123def456' },
+  { id:16, level:'basic', category:'文字クラス', name:'単語文字', pattern:'\\w', desc:'[a-zA-Z0-9_]と同等の1文字', example:'\\w+ → 単語', testStr:'hello_world foo-bar 123' },
+  { id:17, level:'basic', category:'文字クラス', name:'非単語文字', pattern:'\\W', desc:'\\w以外の1文字（空白・記号等）', example:'\\W → スペースや記号', testStr:'hello world! foo@bar' },
+  { id:18, level:'basic', category:'文字クラス', name:'空白文字', pattern:'\\s', desc:'スペース・タブ・改行等の空白', example:'\\s+ → 1つ以上の空白', testStr:'hello   world\ttab' },
+  { id:19, level:'basic', category:'文字クラス', name:'非空白文字', pattern:'\\S', desc:'空白以外の1文字', example:'\\S+ → 空白以外の連続', testStr:'hello   world\ttab' },
+  { id:20, level:'basic', category:'文字クラス', name:'単語境界', pattern:'\\b', desc:'単語の境界位置（位置のみ・幅ゼロ）', example:'\\bcat\\b → "cat"（"cats"不可）', testStr:'cat cats catfish catch a cat' },
+  // Intermediate - グループ
+  { id:21, level:'intermediate', category:'グループ', name:'キャプチャグループ', pattern:'(abc)', desc:'括弧内をグループ化しキャプチャ', example:'(\\d{4})-(\\d{2}) → 年-月の抽出', testStr:'date: 2024-12 and 2025-01' },
+  { id:22, level:'intermediate', category:'グループ', name:'非キャプチャグループ', pattern:'(?:abc)', desc:'キャプチャせずグループ化のみ', example:'(?:ab)+ → "ab"の繰り返し', testStr:'ab ababab abc' },
+  { id:23, level:'intermediate', category:'グループ', name:'交替', pattern:'a|b', desc:'左辺または右辺にマッチ（OR）', example:'cat|dog → "cat"または"dog"', testStr:'I have a cat and a dog' },
+  { id:24, level:'intermediate', category:'グループ', name:'後方参照', pattern:'\\1', desc:'n番目のキャプチャグループと同じ文字', example:'(\\w)\\1 → 同じ文字の連続（aa,bbなど）', testStr:'aabbccdd hello' },
+  { id:25, level:'intermediate', category:'グループ', name:'名前付きキャプチャ', pattern:'(?<name>...)', desc:'キャプチャグループに名前を付ける', example:'(?<year>\\d{4}) → "year"でキャプチャ', testStr:'2024-12-25' },
+  // Intermediate - 量指定子（遅延）
+  { id:26, level:'intermediate', category:'量指定子(遅延)', name:'最短マッチ（*?）', pattern:'*?', desc:'最短マッチ（遅延評価）', example:'<.+?> → HTMLタグを最短マッチ', testStr:'<b>bold</b> <i>italic</i>' },
+  { id:27, level:'intermediate', category:'量指定子(遅延)', name:'最短マッチ（+?）', pattern:'+?', desc:'1回以上・最短マッチ', example:'"\\d+?" → 1桁ずつマッチ', testStr:'12345' },
+  { id:28, level:'intermediate', category:'量指定子(遅延)', name:'最短マッチ（??）', pattern:'??', desc:'0または1回・最短マッチ', example:'colou??r → "color"優先', testStr:'color colour' },
+  // Intermediate - アサーション
+  { id:29, level:'intermediate', category:'アサーション', name:'肯定先読み', pattern:'(?=...)', desc:'直後に指定パターンが続く位置にマッチ', example:'\\d(?=px) → "10px"の10', testStr:'10px 20em 30px 40rem' },
+  { id:30, level:'intermediate', category:'アサーション', name:'否定先読み', pattern:'(?!...)', desc:'直後に指定パターンが続かない位置にマッチ', example:'\\d+(?!px) → px以外の数字', testStr:'10px 20em 30px 40rem' },
+  { id:31, level:'intermediate', category:'アサーション', name:'肯定後読み', pattern:'(?<=...)', desc:'直前に指定パターンがある位置にマッチ', example:'(?<=\\$)\\d+ → $の後の数字', testStr:'$100 €200 $300' },
+  { id:32, level:'intermediate', category:'アサーション', name:'否定後読み', pattern:'(?<!...)', desc:'直前に指定パターンがない位置にマッチ', example:'(?<!\\$)\\d+ → $以外の後の数字', testStr:'$100 200 $300 400' },
+  // Intermediate - フラグ
+  { id:33, level:'intermediate', category:'フラグ', name:'大小文字無視', pattern:'/i', desc:'case-insensitiveフラグ', example:'/hello/i → Hello,HELLO にもマッチ', testStr:'Hello HELLO hello HeLLo' },
+  { id:34, level:'intermediate', category:'フラグ', name:'グローバル検索', pattern:'/g', desc:'全マッチを返す（最初の1件だけでない）', example:'/\\d/g → 全数字にマッチ', testStr:'123 and 456' },
+  { id:35, level:'intermediate', category:'フラグ', name:'複数行', pattern:'/m', desc:'^$が各行の先頭/末尾にマッチ', example:'/^line/m → 各行の"line"', testStr:'line 1\nline 2\nother 3' },
+  // Intermediate - 実用パターン
+  { id:36, level:'intermediate', category:'実用パターン', name:'メールアドレス（簡易）', pattern:'[\\w.+-]+@[\\w-]+\\.[a-z]{2,}', desc:'メールアドレスの基本形', example:'test@example.com にマッチ', testStr:'valid@test.com invalid@@ foo@bar.co.jp' },
+  { id:37, level:'intermediate', category:'実用パターン', name:'URL（簡易）', pattern:'https?://[\\w./%-]+', desc:'http/httpsのURL', example:'https://example.com/', testStr:'https://example.com http://test.org/path?q=1' },
+  { id:38, level:'intermediate', category:'実用パターン', name:'日本語文字', pattern:'[\\u3040-\\u309F\\u30A0-\\u30FF\\u4E00-\\u9FFF]', desc:'ひらがな・カタカナ・漢字', example:'こんにちは世界', testStr:'Hello こんにちは World 日本語' },
+  { id:39, level:'intermediate', category:'実用パターン', name:'IPアドレス（簡易）', pattern:'\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}', desc:'IPv4アドレスの基本形', example:'192.168.1.1', testStr:'192.168.1.1 10.0.0.1 999.999.999.999' },
+  { id:40, level:'intermediate', category:'実用パターン', name:'日付（YYYY-MM-DD）', pattern:'\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])', desc:'ISO 8601日付形式', example:'2024-12-25', testStr:'2024-12-25 2025-01-01 9999-99-99' },
+  // Advanced - 高度な構文
+  { id:41, level:'advanced', category:'高度な構文', name:'条件付きパターン', pattern:'(?(cond)yes|no)', desc:'条件に応じてパターンを切り替え（PCRE）', example:'(?(1)yes|no) → グループ1存在で分岐', testStr:'test (conditional) example' },
+  { id:42, level:'advanced', category:'高度な構文', name:'Unicode カテゴリ', pattern:'\\p{L}', desc:'Unicode文字プロパティ（文字全般）', example:'\\p{L}+ → 任意言語の文字列', testStr:'Hello 日本語 العربية' },
+  { id:43, level:'advanced', category:'高度な構文', name:'アトミックグループ', pattern:'(?>...)', desc:'バックトラックを禁止するグループ（PCRE）', example:'(?>\\d+) → 貪欲・後退なし', testStr:'12345abc' },
+  { id:44, level:'advanced', category:'高度な構文', name:'所有的量指定子', pattern:'a++', desc:'バックトラックなしの量指定子（PCRE）', example:'a++ → aを最大限マッチ・後退なし', testStr:'aaabcaaa' },
+  { id:45, level:'advanced', category:'実用パターン', name:'パスワード強度', pattern:'^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#]).{8,}$', desc:'英大小文字・数字・記号を含む8文字以上', example:'Passw0rd! にマッチ', testStr:'Passw0rd! weakpass NODIGIT1! short' },
+  { id:46, level:'advanced', category:'実用パターン', name:'HTMLタグ除去', pattern:'<[^>]+>', desc:'HTMLタグにマッチ（除去に使用）', example:'<b>→ 開始タグ、</b>→ 終了タグ', testStr:'<b>Hello</b> <span class="x">World</span>' },
+  { id:47, level:'advanced', category:'実用パターン', name:'クレジットカード（Visa）', pattern:'4[0-9]{12}(?:[0-9]{3})?', desc:'Visaカード番号パターン', example:'4111111111111111', testStr:'4111111111111111 5500000000000004' },
+  { id:48, level:'advanced', category:'実用パターン', name:'スラッグ（URL用）', pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$', desc:'URLに使えるスラッグ形式', example:'my-article-title', testStr:'valid-slug INVALID my-slug- -start another_one' },
+  { id:49, level:'advanced', category:'実用パターン', name:'マークダウンリンク', pattern:'\\[([^\\]]+)\\]\\(([^)]+)\\)', desc:'Markdownリンク [text](url)', example:'[Google](https://google.com)', testStr:'[Google](https://google.com) [test]() plain text' },
+  { id:50, level:'advanced', category:'実用パターン', name:'CRLF正規化', pattern:'\\r\\n|\\r', desc:'WindowsとMacの改行コードを統一', example:'\\r\\n → \\n に置換', testStr:'line1\r\nline2\rline3\nline4' },
+];
+
+const LEVEL_COLORS = {
+  basic: 'bg-green-100 text-green-700',
+  intermediate: 'bg-blue-100 text-blue-700',
+  advanced: 'bg-purple-100 text-purple-700',
+};
+const LEVEL_LABELS = { basic:'基礎', intermediate:'中級', advanced:'上級' };
+
+let filteredCards = [...CARDS];
+let currentIndex = 0;
+let isFlipped = false;
+let scores = {};
+
+function loadScores() {
+  try { scores = JSON.parse(localStorage.getItem('regex-scores') || '{}'); } catch(e) { scores = {}; }
+}
+function saveScores() {
+  localStorage.setItem('regex-scores', JSON.stringify(scores));
+}
+
+function filterLevel(level) {
+  ['all','basic','intermediate','advanced'].forEach(l => {
+    const btn = document.getElementById('filter' + l.charAt(0).toUpperCase() + l.slice(1));
+    btn.classList.remove('bg-white','text-gray-700','font-semibold','shadow');
+    btn.classList.add('text-gray-500','hover:text-gray-700');
+  });
+  const active = document.getElementById('filter' + level.charAt(0).toUpperCase() + level.slice(1));
+  active.classList.add('bg-white','text-gray-700','font-semibold','shadow');
+  active.classList.remove('text-gray-500','hover:text-gray-700');
+
+  filteredCards = level === 'all' ? [...CARDS] : CARDS.filter(c => c.level === level);
+  currentIndex = 0;
+  renderCard();
+}
+
+function renderCard() {
+  const card = filteredCards[currentIndex];
+  if (!card) return;
+  isFlipped = false;
+  document.getElementById('cardFront').classList.remove('hidden');
+  document.getElementById('cardBack').classList.add('hidden');
+  document.getElementById('cardFlipped').classList.add('hidden');
+
+  document.getElementById('cardIndex').textContent = currentIndex + 1;
+  document.getElementById('cardTotal').textContent = filteredCards.length;
+  document.getElementById('cardLevel').textContent = LEVEL_LABELS[card.level];
+  document.getElementById('cardLevel').className = 'text-xs font-semibold px-2 py-0.5 rounded-full ' + LEVEL_COLORS[card.level];
+  document.getElementById('cardCategory').textContent = card.category;
+  document.getElementById('cardFrontPattern').textContent = card.pattern;
+  document.getElementById('cardFrontName').textContent = card.name + '（クリックで詳細）';
+
+  document.getElementById('cardBackPattern').textContent = card.pattern;
+  document.getElementById('cardBackDesc').textContent = card.desc;
+  document.getElementById('cardBackExample').textContent = card.example;
+
+  // Test match
+  const matchResult = tryMatch(card.pattern, card.testStr);
+  document.getElementById('cardBackMatch').innerHTML = matchResult;
+
+  renderProgress();
+}
+
+function tryMatch(pattern, str) {
+  try {
+    const re = new RegExp(pattern, 'g');
+    const matches = str.match(re);
+    if (matches && matches.length > 0) {
+      return `<span class="text-green-600">✓ マッチ: ${matches.slice(0,5).map(escapeHtml).join(', ')}${matches.length > 5 ? ' ...' : ''} (計${matches.length}件)</span>`;
+    } else {
+      return `<span class="text-gray-400">マッチなし</span>`;
+    }
+  } catch(e) {
+    return `<span class="text-red-400">パターンエラー</span>`;
+  }
+}
+
+function flipCard() {
+  if (!isFlipped) {
+    document.getElementById('cardFront').classList.add('hidden');
+    document.getElementById('cardBack').classList.remove('hidden');
+    document.getElementById('cardFlipped').classList.remove('hidden');
+    isFlipped = true;
+  }
+}
+
+function markCard(rating) {
+  const card = filteredCards[currentIndex];
+  if (!scores[card.id]) scores[card.id] = { hard:0, ok:0, easy:0 };
+  scores[card.id][rating]++;
+  saveScores();
+  nextCard();
+}
+
+function prevCard() {
+  currentIndex = (currentIndex - 1 + filteredCards.length) % filteredCards.length;
+  renderCard();
+}
+
+function nextCard() {
+  currentIndex = (currentIndex + 1) % filteredCards.length;
+  renderCard();
+}
+
+function shuffleCards() {
+  filteredCards.sort(() => Math.random() - 0.5);
+  currentIndex = 0;
+  renderCard();
+}
+
+function loadCurrentPattern() {
+  const card = filteredCards[currentIndex];
+  document.getElementById('regexInput').value = card.pattern;
+  document.getElementById('testInput').value = card.testStr;
+  document.getElementById('regexFlags').value = 'g';
+  runTest();
+}
+
+function runTest() {
+  const patternStr = document.getElementById('regexInput').value;
+  const flags = document.getElementById('regexFlags').value;
+  const testStr = document.getElementById('testInput').value;
+  const resultEl = document.getElementById('testResult');
+
+  if (!patternStr) { resultEl.innerHTML = '<span class="text-gray-400">パターンを入力してください</span>'; return; }
+  try {
+    const re = new RegExp(patternStr, flags);
+    const matches = [];
+    let m;
+    if (flags.includes('g')) {
+      let count = 0;
+      while ((m = re.exec(testStr)) !== null && count < 100) {
+        matches.push({ value: m[0], index: m.index });
+        count++;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+    } else {
+      m = re.exec(testStr);
+      if (m) matches.push({ value: m[0], index: m.index });
+    }
+
+    if (matches.length === 0) {
+      resultEl.innerHTML = '<span class="text-gray-500">マッチなし</span>';
+    } else {
+      const highlighted = highlightMatches(testStr, matches);
+      resultEl.innerHTML = `<div class="text-xs text-gray-400 mb-1">${escapeHtml(String(matches.length))}件マッチ</div><div class="font-mono text-sm break-all">${highlighted}</div>`;
+    }
+  } catch(e) {
+    resultEl.innerHTML = `<span class="text-red-500">パターンエラー: ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+function highlightMatches(str, matches) {
+  if (matches.length === 0) return escapeHtml(str);
+  let result = '';
+  let lastIndex = 0;
+  // Sort and deduplicate by index
+  const sorted = [...matches].sort((a,b) => a.index - b.index);
+  for (const m of sorted) {
+    if (m.index < lastIndex) continue;
+    result += escapeHtml(str.slice(lastIndex, m.index));
+    result += `<mark class="bg-yellow-200 rounded px-0.5">${escapeHtml(m.value)}</mark>`;
+    lastIndex = m.index + m.value.length;
+    if (m.value.length === 0) lastIndex++;
+  }
+  result += escapeHtml(str.slice(lastIndex));
+  return result;
+}
+
+function renderProgress() {
+  const total = CARDS.length;
+  const learned = Object.keys(scores).filter(id => {
+    const s = scores[id];
+    return s && (s.ok > 0 || s.easy > 0);
+  }).length;
+  const easy = Object.keys(scores).filter(id => scores[id] && scores[id].easy > 0).length;
+  const hard = Object.keys(scores).filter(id => scores[id] && scores[id].hard > 0 && !scores[id].easy).length;
+  const pct = Math.round(learned / total * 100);
+
+  document.getElementById('progressDisplay').innerHTML = `
+    <div class="flex gap-2 text-xs mb-1">
+      <span class="text-green-600">${escapeHtml(String(easy))}件 簡単</span>
+      <span class="text-yellow-600">${escapeHtml(String(learned - easy))}件 まあまあ</span>
+      <span class="text-red-600">${escapeHtml(String(hard))}件 難しい</span>
+    </div>
+    <div class="bg-gray-200 rounded-full h-2 mb-1">
+      <div class="bg-indigo-500 h-2 rounded-full transition-all" style="width:${pct}%"></div>
+    </div>
+    <p class="text-xs text-gray-400">${escapeHtml(String(learned))}/${escapeHtml(String(total))}枚 学習済み (${escapeHtml(String(pct))}%)</p>
+  `;
+}
+
+loadScores();
+filterLevel('all');
+</script>
+</body>
+</html>
